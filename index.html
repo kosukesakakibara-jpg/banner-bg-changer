@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>バナー背景色変更ツール</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Sans', sans-serif;
+  background: #f5f5f7;
+  color: #333;
+  min-height: 100vh;
+}
+
+.container {
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+h1 { font-size: 22px; font-weight: 700; text-align: center; margin-bottom: 6px; }
+.subtitle { text-align: center; color: #888; font-size: 13px; margin-bottom: 24px; }
+
+/* Upload */
+.upload-area {
+  border: 3px dashed #ccc;
+  border-radius: 16px;
+  padding: 48px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  background: #fff;
+  margin-bottom: 24px;
+}
+.upload-area:hover, .upload-area.dragover { border-color: #e87ea1; background: #fff5f7; }
+.upload-area .icon { font-size: 48px; margin-bottom: 12px; }
+.upload-area p { font-size: 16px; color: #666; }
+.upload-area small { color: #aaa; font-size: 12px; }
+.upload-area input[type="file"] { display: none; }
+
+/* Workspace */
+.workspace { display: none; background: #fff; border-radius: 16px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+
+.workspace-header {
+  display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;
+}
+.workspace-header h2 { font-size: 17px; margin: 0; }
+.reset-btn { padding: 6px 14px; background: #f0f0f0; border: 1px solid #ddd; border-radius: 8px; cursor: pointer; font-size: 12px; }
+.reset-btn:hover { background: #e0e0e0; }
+
+/* Top control panel */
+.control-panel {
+  display: flex; gap: 16px; align-items: flex-start; margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+/* Zone list (left side of controls) */
+.zone-panel { flex: 0 0 360px; min-width: 280px; }
+
+.zone-list-header {
+  display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;
+}
+.zone-list-title { font-size: 13px; font-weight: 700; color: #555; }
+.zone-select-actions { display: flex; gap: 4px; }
+.zone-select-actions button {
+  padding: 3px 8px; border: 1px solid #ddd; border-radius: 4px;
+  background: #fff; cursor: pointer; font-size: 11px; color: #666;
+}
+.zone-select-actions button:hover { background: #f0f0f0; }
+
+.no-zones-msg {
+  padding: 16px; text-align: center; color: #aaa; font-size: 12px;
+  background: #fafafa; border-radius: 8px; border: 1px dashed #ddd;
+}
+
+.zone-cards { max-height: 160px; overflow-y: auto; }
+
+.zone-card {
+  display: flex; align-items: center; gap: 8px;
+  border: 1px solid #e0e0e0; border-radius: 8px; padding: 8px 10px;
+  margin-bottom: 4px; cursor: pointer; font-size: 12px; transition: all 0.1s;
+}
+.zone-card:hover { border-color: #bbb; }
+.zone-card.checked { border-color: #5090e0; background: #f5f9ff; }
+
+.zone-card input[type="checkbox"] { margin: 0; cursor: pointer; flex-shrink: 0; }
+
+.zone-number {
+  width: 18px; height: 18px; border-radius: 50%; display: flex;
+  align-items: center; justify-content: center; color: #fff;
+  font-size: 10px; font-weight: 700; flex-shrink: 0;
+}
+
+.zone-color-info { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; }
+.zone-swatch { width: 16px; height: 16px; border-radius: 3px; border: 1px solid rgba(0,0,0,0.1); flex-shrink: 0; }
+.zone-arrow { font-size: 12px; color: #aaa; }
+.zone-placeholder { color: #bbb; font-size: 11px; }
+
+.zone-delete-btn {
+  background: none; border: none; cursor: pointer; color: #ccc;
+  font-size: 14px; padding: 2px 4px; border-radius: 4px; flex-shrink: 0;
+}
+.zone-delete-btn:hover { color: #e05050; background: #fff0f0; }
+
+/* Color selection (right side of controls) */
+.color-panel { flex: 1; min-width: 300px; }
+
+.color-selection {
+  display: none; padding: 12px; background: #f8f8f8; border-radius: 10px;
+}
+.color-selection.show { display: block; }
+.color-selection-title { font-size: 12px; font-weight: 600; color: #555; margin-bottom: 8px; }
+
+.color-presets { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.color-preset-btn {
+  display: flex; align-items: center; gap: 4px;
+  padding: 4px 8px; border: 1.5px solid #e0e0e0; border-radius: 14px;
+  cursor: pointer; font-size: 11px; background: #fff; transition: all 0.1s;
+}
+.color-preset-btn:hover { border-color: #bbb; }
+.color-preset-btn.selected { border-color: #5090e0; background: #f0f6ff; }
+.color-preset-btn .swatch {
+  width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.1);
+}
+
+.custom-color-row { display: flex; align-items: center; gap: 6px; }
+.custom-color-row input[type="color"] { width: 30px; height: 30px; border: none; border-radius: 6px; cursor: pointer; padding: 0; }
+.custom-color-row button {
+  padding: 4px 10px; border: 1px solid #ddd; border-radius: 6px;
+  background: #fff; cursor: pointer; font-size: 11px;
+}
+.custom-color-row button:hover { background: #f0f0f0; }
+
+/* Comparison area: side by side */
+.comparison {
+  display: flex; gap: 16px; align-items: flex-start;
+}
+
+.comparison-col {
+  flex: 1; min-width: 0;
+}
+
+.comparison-label {
+  font-size: 12px; font-weight: 600; color: #888; margin-bottom: 6px; text-align: center;
+}
+
+.canvas-wrapper {
+  position: relative; cursor: crosshair; border-radius: 8px;
+  overflow: hidden; display: inline-block; width: 100%;
+}
+.canvas-wrapper canvas { display: block; width: 100%; height: auto; }
+#overlayCanvas { position: absolute; top: 0; left: 0; pointer-events: none; }
+
+.preview-col .canvas-wrapper { cursor: default; }
+.preview-col canvas { width: 100%; height: auto; border-radius: 8px; }
+
+.click-hint {
+  margin-top: 6px; padding: 6px 10px; background: #f0f7ff; border: 1px solid #c0d8f0;
+  border-radius: 6px; font-size: 11px; color: #336; text-align: center;
+}
+.click-hint.has-zones { background: #f0fff0; border-color: #c0e0c0; color: #363; }
+
+/* Tolerance */
+.tolerance-group { margin-top: 8px; }
+.tolerance-group label { display: block; font-size: 11px; font-weight: 600; color: #555; margin-bottom: 2px; }
+.tolerance-group input[type="range"] { width: 100%; }
+.tolerance-value { font-size: 11px; color: #888; float: right; }
+.tolerance-group small { color: #999; font-size: 10px; }
+
+.processing { display: none; text-align: center; padding: 8px; color: #5090e0; font-size: 12px; }
+.processing.show { display: block; }
+
+/* Download */
+.download-bar {
+  display: none; margin-top: 12px; text-align: center;
+}
+.download-bar.show { display: block; }
+.download-btn {
+  padding: 10px 28px; background: linear-gradient(135deg, #e87ea1, #d4688a);
+  color: #fff; border: none; border-radius: 8px; font-size: 14px;
+  font-weight: 600; cursor: pointer; transition: all 0.2s;
+}
+.download-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 16px rgba(232,126,161,0.4); }
+
+.no-preview-msg {
+  display: flex; align-items: center; justify-content: center;
+  height: 200px; background: #fafafa; border-radius: 8px; border: 1px dashed #ddd;
+  color: #bbb; font-size: 13px; text-align: center;
+}
+
+@media (max-width: 1000px) {
+  .comparison { flex-direction: column; }
+  .control-panel { flex-direction: column; }
+  .zone-panel { flex: auto; }
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>バナー背景色変更ツール</h1>
+  <p class="subtitle">変えたい色の部分をクリックして、新しい色を選ぶだけ</p>
+
+  <div class="upload-area" id="uploadArea">
+    <div class="icon">🖼️</div>
+    <p>バナー画像をドラッグ&ドロップ</p>
+    <small>またはクリックしてファイルを選択（PNG/JPG）</small>
+    <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp">
+  </div>
+
+  <div class="workspace" id="workspace">
+    <div class="workspace-header">
+      <h2>バナー編集</h2>
+      <button class="reset-btn" id="resetBtn">別の画像で試す</button>
+    </div>
+
+    <!-- Top: controls -->
+    <div class="control-panel">
+      <div class="zone-panel">
+        <div class="zone-list-header">
+          <span class="zone-list-title">選択エリア</span>
+          <div class="zone-select-actions" id="zoneSelectActions" style="display:none">
+            <button id="selectAllBtn">全選択</button>
+            <button id="deselectAllBtn">解除</button>
+          </div>
+        </div>
+        <div id="zoneList">
+          <div class="no-zones-msg" id="noZonesMsg">左の画像をクリックすると<br>色エリアが選択されます</div>
+        </div>
+        <div class="zone-cards" id="zoneCards"></div>
+      </div>
+
+      <div class="color-panel">
+        <div class="color-selection" id="colorSelection">
+          <div class="color-selection-title" id="colorSelectionTitle">色を選択</div>
+          <div class="color-presets" id="colorPresets"></div>
+          <div class="custom-color-row">
+            <input type="color" id="customColorPicker" value="#a8d8ea">
+            <button id="applyCustomColor">この色を使う</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom: side-by-side comparison -->
+    <div class="comparison">
+      <div class="comparison-col">
+        <div class="comparison-label">元バナー</div>
+        <div class="canvas-wrapper" id="canvasWrapper">
+          <canvas id="originalCanvas"></canvas>
+          <canvas id="overlayCanvas"></canvas>
+        </div>
+        <div class="click-hint" id="clickHint">👆 変えたい色の部分をクリック</div>
+        <div class="tolerance-group">
+          <label>色の検出範囲 <span class="tolerance-value" id="toleranceValue">30</span></label>
+          <input type="range" id="toleranceSlider" min="5" max="80" value="30">
+          <small>小さい＝狭く正確　大きい＝広く大胆</small>
+        </div>
+        <div class="processing" id="processing">選択範囲を計算中...</div>
+      </div>
+
+      <div class="comparison-col preview-col" id="previewCol">
+        <div class="comparison-label">変更後プレビュー</div>
+        <div id="previewArea">
+          <div class="no-preview-msg" id="noPreviewMsg">色を選択するとここに<br>プレビューが表示されます</div>
+          <canvas id="previewCanvas" style="display:none"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="download-bar" id="downloadBar">
+      <button class="download-btn" id="downloadBtn">ダウンロード（PNG）</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// Color Presets (18 colors)
+// ============================================================
+const COLOR_PRESETS = [
+  { name: '桜ピンク',         hue: 340, saturation: 55, lightness: 85, hex: '#f2c4cf' },
+  { name: 'コーラル',         hue: 15,  saturation: 55, lightness: 83, hex: '#f0c8b0' },
+  { name: 'ミモザイエロー',    hue: 50,  saturation: 55, lightness: 80, hex: '#e8d898' },
+  { name: 'スプリンググリーン', hue: 120, saturation: 38, lightness: 78, hex: '#b0d4a8' },
+  { name: 'ミントブルー',      hue: 175, saturation: 40, lightness: 80, hex: '#a8d8d0' },
+  { name: 'スカイブルー',      hue: 200, saturation: 48, lightness: 82, hex: '#b0d4ef' },
+  { name: 'ラベンダー',        hue: 270, saturation: 40, lightness: 82, hex: '#d0b8e8' },
+  { name: 'モーヴピンク',      hue: 310, saturation: 38, lightness: 78, hex: '#d8a8c8' },
+  { name: 'ウォームベージュ',   hue: 30,  saturation: 30, lightness: 78, hex: '#cebfa8' },
+  { name: 'シルバーグレー',     hue: 210, saturation: 10, lightness: 78, hex: '#bcc0c8' },
+  // 追加8色
+  { name: 'ディープローズ',     hue: 345, saturation: 50, lightness: 65, hex: '#d47a8a' },
+  { name: 'セージグリーン',     hue: 90,  saturation: 25, lightness: 65, hex: '#a0b48a' },
+  { name: 'アイスブルー',       hue: 205, saturation: 45, lightness: 90, hex: '#d0e4f5' },
+  { name: 'クリームベージュ',   hue: 30,  saturation: 25, lightness: 88, hex: '#e8ddd0' },
+  { name: 'ゴールドブラウン',   hue: 35,  saturation: 45, lightness: 55, hex: '#b89858' },
+  { name: 'ピュアホワイト',     hue: 0,   saturation: 0,  lightness: 98, hex: '#fafafa' },
+  { name: 'ダスティモーヴ',     hue: 350, saturation: 30, lightness: 72, hex: '#c8a0a8' },
+  { name: 'マスタードゴールド', hue: 45,  saturation: 55, lightness: 60, hex: '#c8a848' },
+];
+
+const ZONE_COLORS = [
+  [66, 133, 244], [52, 168, 83], [251, 188, 4], [234, 67, 53], [171, 71, 188],
+];
+
+// ============================================================
+// State
+// ============================================================
+let originalImage = null;
+let originalImageData = null;
+let canvasWidth = 0, canvasHeight = 0, displayScale = 1;
+let zones = [];
+let checkedZoneIds = new Set();
+let nextZoneId = 1;
+
+// ============================================================
+// DOM
+// ============================================================
+const uploadArea = document.getElementById('uploadArea');
+const fileInput = document.getElementById('fileInput');
+const workspace = document.getElementById('workspace');
+const originalCanvas = document.getElementById('originalCanvas');
+const overlayCanvas = document.getElementById('overlayCanvas');
+const canvasWrapper = document.getElementById('canvasWrapper');
+const ctx = originalCanvas.getContext('2d', { willReadFrequently: true });
+const octx = overlayCanvas.getContext('2d');
+const clickHint = document.getElementById('clickHint');
+const toleranceSlider = document.getElementById('toleranceSlider');
+const toleranceValue = document.getElementById('toleranceValue');
+const processing = document.getElementById('processing');
+const zoneCardsEl = document.getElementById('zoneCards');
+const noZonesMsg = document.getElementById('noZonesMsg');
+const zoneSelectActions = document.getElementById('zoneSelectActions');
+const colorSelection = document.getElementById('colorSelection');
+const colorSelectionTitle = document.getElementById('colorSelectionTitle');
+const colorPresetsEl = document.getElementById('colorPresets');
+const customColorPicker = document.getElementById('customColorPicker');
+const applyCustomColorBtn = document.getElementById('applyCustomColor');
+const previewCanvas = document.getElementById('previewCanvas');
+const pctx = previewCanvas.getContext('2d');
+const noPreviewMsg = document.getElementById('noPreviewMsg');
+const downloadBar = document.getElementById('downloadBar');
+const downloadBtn = document.getElementById('downloadBtn');
+
+// ============================================================
+// Color Utilities
+// ============================================================
+function rgbToHsl(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  let h, s, l = (max + min) / 2;
+  if (max === min) { h = s = 0; }
+  else {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    switch (max) {
+      case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break;
+      case g: h = ((b - r) / d + 2) / 6; break;
+      case b: h = ((r - g) / d + 4) / 6; break;
+    }
+  }
+  return { h: h * 360, s: s * 100, l: l * 100 };
+}
+
+function hslToRgb(h, s, l) {
+  h /= 360; s /= 100; l /= 100;
+  let r, g, b;
+  if (s === 0) { r = g = b = l; }
+  else {
+    const hue2rgb = (p, q, t) => {
+      if (t < 0) t += 1; if (t > 1) t -= 1;
+      if (t < 1/6) return p + (q - p) * 6 * t;
+      if (t < 1/2) return q;
+      if (t < 2/3) return p + (q - p) * (2/3 - t) * 6;
+      return p;
+    };
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    const p = 2 * l - q;
+    r = hue2rgb(p, q, h + 1/3); g = hue2rgb(p, q, h); b = hue2rgb(p, q, h - 1/3);
+  }
+  return { r: Math.round(r * 255), g: Math.round(g * 255), b: Math.round(b * 255) };
+}
+
+function colorDistance(h1, s1, l1, h2, s2, l2) {
+  let dh = Math.abs(h1 - h2);
+  if (dh > 180) dh = 360 - dh;
+  const ds = Math.abs(s1 - s2), dl = Math.abs(l1 - l2);
+  const chromaWeight = Math.min(s1, s2) / 100;
+  return Math.sqrt((dh * chromaWeight) ** 2 * 2 + ds ** 2 * 0.5 + dl ** 2 * 1.0);
+}
+
+function hexToRgb(hex) {
+  const r = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+  return r ? { r: parseInt(r[1], 16), g: parseInt(r[2], 16), b: parseInt(r[3], 16) } : null;
+}
+
+function rgbToHex(r, g, b) {
+  return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
+}
+
+// ============================================================
+// Upload
+// ============================================================
+uploadArea.addEventListener('click', () => fileInput.click());
+uploadArea.addEventListener('dragover', (e) => { e.preventDefault(); uploadArea.classList.add('dragover'); });
+uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('dragover'));
+uploadArea.addEventListener('drop', (e) => {
+  e.preventDefault(); uploadArea.classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if (file && file.type.startsWith('image/')) loadImage(file);
+});
+fileInput.addEventListener('change', (e) => { if (e.target.files[0]) loadImage(e.target.files[0]); });
+
+function loadImage(file) {
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const img = new Image();
+    img.onload = () => {
+      originalImage = img;
+      canvasWidth = img.width; canvasHeight = img.height;
+
+      originalCanvas.width = img.width;
+      originalCanvas.height = img.height;
+
+      ctx.drawImage(img, 0, 0);
+      originalImageData = ctx.getImageData(0, 0, canvasWidth, canvasHeight);
+
+      // Overlay matches displayed size (set via CSS)
+      updateOverlaySize();
+
+      zones = []; checkedZoneIds.clear(); nextZoneId = 1;
+      workspace.style.display = 'block';
+      uploadArea.style.display = 'none';
+
+      renderAll();
+      hidePreview();
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function updateOverlaySize() {
+  // After CSS layout, match overlay to displayed canvas size
+  requestAnimationFrame(() => {
+    const rect = originalCanvas.getBoundingClientRect();
+    overlayCanvas.width = rect.width;
+    overlayCanvas.height = rect.height;
+    displayScale = rect.width / canvasWidth;
+    renderOverlay();
+  });
+}
+
+window.addEventListener('resize', () => {
+  if (originalImage) updateOverlaySize();
+});
+
+// ============================================================
+// Canvas Click
+// ============================================================
+canvasWrapper.addEventListener('click', (e) => {
+  if (!originalImageData) return;
+  const rect = originalCanvas.getBoundingClientRect();
+  const x = Math.floor((e.clientX - rect.left) / (rect.width / canvasWidth));
+  const y = Math.floor((e.clientY - rect.top) / (rect.height / canvasHeight));
+  if (x < 0 || x >= canvasWidth || y < 0 || y >= canvasHeight) return;
+
+  const pixelIdx = y * canvasWidth + x;
+  for (const zone of zones) {
+    if (zone.mask[pixelIdx]) {
+      toggleCheck(zone.id);
+      return;
+    }
+  }
+  createZone(x, y);
+});
+
+function createZone(clickX, clickY) {
+  processing.classList.add('show');
+  requestAnimationFrame(() => {
+    setTimeout(() => {
+      const tolerance = parseInt(toleranceSlider.value);
+      const result = buildZoneMask(clickX, clickY, tolerance);
+      if (!result) { processing.classList.remove('show'); return; }
+
+      const zone = {
+        id: nextZoneId++, clickX, clickY,
+        sourceColor: result.sourceColor, mask: result.mask,
+        pixelCount: result.pixelCount, targetColor: null, tolerance
+      };
+      zones.push(zone);
+      checkedZoneIds.clear();
+      checkedZoneIds.add(zone.id);
+      processing.classList.remove('show');
+      renderAll();
+    }, 10);
+  });
+}
+
+// ============================================================
+// Flood Fill
+// ============================================================
+function buildZoneMask(clickX, clickY, tolerance) {
+  const w = canvasWidth, h = canvasHeight, d = originalImageData.data;
+  const srcIdx = (clickY * w + clickX) * 4;
+  const srcR = d[srcIdx], srcG = d[srcIdx+1], srcB = d[srcIdx+2];
+  const srcHsl = rgbToHsl(srcR, srcG, srcB);
+
+  const occupied = new Uint8Array(w * h);
+  for (const zone of zones) {
+    for (let i = 0; i < w * h; i++) { if (zone.mask[i]) occupied[i] = 1; }
+  }
+
+  const visited = new Uint8Array(w * h);
+  const inZone = new Uint8Array(w * h);
+  const queue = new Int32Array(w * h);
+  let head = 0, tail = 0;
+
+  const startIdx = clickY * w + clickX;
+  if (occupied[startIdx]) return null;
+  visited[startIdx] = 1; inZone[startIdx] = 1; queue[tail++] = startIdx;
+
+  const dirs = [-1, 1, -w, w];
+  while (head < tail) {
+    const cur = queue[head++], cx = cur % w;
+    for (const dir of dirs) {
+      const ni = cur + dir;
+      if (dir === -1 && cx === 0) continue;
+      if (dir === 1 && cx === w - 1) continue;
+      if (ni < 0 || ni >= w * h) continue;
+      if (visited[ni]) continue;
+      visited[ni] = 1;
+      if (occupied[ni]) continue;
+      const pi = ni * 4;
+      const hsl = rgbToHsl(d[pi], d[pi+1], d[pi+2]);
+      if (colorDistance(hsl.h, hsl.s, hsl.l, srcHsl.h, srcHsl.s, srcHsl.l) <= tolerance) {
+        inZone[ni] = 1; queue[tail++] = ni;
+      }
+    }
+  }
+
+  const eroded = new Uint8Array(w * h);
+  const R = 2;
+  let pixelCount = 0;
+  for (let y = R; y < h - R; y++) {
+    for (let x = R; x < w - R; x++) {
+      const idx = y * w + x;
+      if (!inZone[idx]) continue;
+      let safe = true;
+      outer: for (let dy = -R; dy <= R; dy++) {
+        for (let dx = -R; dx <= R; dx++) {
+          if (!inZone[(y+dy)*w+(x+dx)]) { safe = false; break outer; }
+        }
+      }
+      if (safe) { eroded[idx] = 1; pixelCount++; }
+    }
+  }
+  if (pixelCount < 100) return null;
+  return { mask: eroded, pixelCount, sourceColor: { r: srcR, g: srcG, b: srcB, h: srcHsl.h, s: srcHsl.s, l: srcHsl.l } };
+}
+
+// ============================================================
+// Overlay
+// ============================================================
+function renderOverlay() {
+  const dw = overlayCanvas.width, dh = overlayCanvas.height;
+  octx.clearRect(0, 0, dw, dh);
+  if (zones.length === 0 || !canvasWidth) return;
+
+  const off = document.createElement('canvas');
+  off.width = canvasWidth; off.height = canvasHeight;
+  const offCtx = off.getContext('2d');
+  const imgData = offCtx.createImageData(canvasWidth, canvasHeight);
+  const data = imgData.data;
+
+  for (let zi = 0; zi < zones.length; zi++) {
+    const zone = zones[zi];
+    const color = ZONE_COLORS[zi % ZONE_COLORS.length];
+    const isChecked = checkedZoneIds.has(zone.id);
+    const alpha = isChecked ? 90 : 40;
+    for (let i = 0; i < canvasWidth * canvasHeight; i++) {
+      if (zone.mask[i]) {
+        const pi = i * 4;
+        data[pi] = color[0]; data[pi+1] = color[1]; data[pi+2] = color[2]; data[pi+3] = alpha;
+      }
+    }
+  }
+  offCtx.putImageData(imgData, 0, 0);
+  octx.drawImage(off, 0, 0, dw, dh);
+
+  // Zone number dots (small: 8px radius)
+  const scale = dw / canvasWidth;
+  for (let zi = 0; zi < zones.length; zi++) {
+    const zone = zones[zi];
+    const color = ZONE_COLORS[zi % ZONE_COLORS.length];
+    const dx = zone.clickX * scale, dy = zone.clickY * scale;
+    octx.fillStyle = `rgb(${color[0]},${color[1]},${color[2]})`;
+    octx.beginPath(); octx.arc(dx, dy, 8, 0, Math.PI * 2); octx.fill();
+    octx.fillStyle = '#fff'; octx.font = 'bold 9px sans-serif';
+    octx.textAlign = 'center'; octx.textBaseline = 'middle';
+    octx.fillText(zi + 1, dx, dy);
+  }
+
+  if (zones.length > 0) {
+    clickHint.className = 'click-hint has-zones';
+    clickHint.textContent = `${zones.length}個のエリアを選択中。追加クリックで増やせます`;
+  }
+}
+
+// ============================================================
+// Zone List + Multi-select
+// ============================================================
+function renderZoneList() {
+  zoneCardsEl.innerHTML = '';
+  noZonesMsg.style.display = zones.length === 0 ? 'block' : 'none';
+  zoneSelectActions.style.display = zones.length > 1 ? 'flex' : 'none';
+
+  zones.forEach((zone, zi) => {
+    const card = document.createElement('div');
+    card.className = 'zone-card' + (checkedZoneIds.has(zone.id) ? ' checked' : '');
+
+    const color = ZONE_COLORS[zi % ZONE_COLORS.length];
+    const srcHex = rgbToHex(zone.sourceColor.r, zone.sourceColor.g, zone.sourceColor.b);
+    const tgtHex = zone.targetColor ? zone.targetColor.hex : null;
+
+    card.innerHTML = `
+      <input type="checkbox" ${checkedZoneIds.has(zone.id) ? 'checked' : ''} data-id="${zone.id}">
+      <span class="zone-number" style="background:rgb(${color.join(',')})">${zi+1}</span>
+      <div class="zone-color-info">
+        <span class="zone-swatch" style="background:${srcHex}"></span>
+        ${tgtHex
+          ? `<span class="zone-arrow">→</span><span class="zone-swatch" style="background:${tgtHex}"></span>`
+          : '<span class="zone-placeholder">未設定</span>'}
+      </div>
+      <button class="zone-delete-btn" data-id="${zone.id}">✕</button>
+    `;
+
+    card.querySelector('input[type="checkbox"]').addEventListener('change', (e) => {
+      e.stopPropagation();
+      toggleCheck(zone.id);
+    });
+    card.addEventListener('click', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.closest('.zone-delete-btn')) return;
+      toggleCheck(zone.id);
+    });
+    card.querySelector('.zone-delete-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      deleteZone(zone.id);
+    });
+    zoneCardsEl.appendChild(card);
+  });
+}
+
+function toggleCheck(id) {
+  if (checkedZoneIds.has(id)) checkedZoneIds.delete(id);
+  else checkedZoneIds.add(id);
+  renderAll();
+}
+
+document.getElementById('selectAllBtn').addEventListener('click', () => {
+  zones.forEach(z => checkedZoneIds.add(z.id));
+  renderAll();
+});
+
+document.getElementById('deselectAllBtn').addEventListener('click', () => {
+  checkedZoneIds.clear();
+  renderAll();
+});
+
+function deleteZone(id) {
+  zones = zones.filter(z => z.id !== id);
+  checkedZoneIds.delete(id);
+  renderAll();
+  updatePreview();
+}
+
+// ============================================================
+// Color Selection (applies to all checked zones)
+// ============================================================
+function renderColorSelection() {
+  const checked = zones.filter(z => checkedZoneIds.has(z.id));
+  if (checked.length === 0) {
+    colorSelection.classList.remove('show');
+    return;
+  }
+
+  colorSelection.classList.add('show');
+  const labels = checked.map(z => 'エリア' + (zones.indexOf(z) + 1));
+  colorSelectionTitle.textContent = labels.join(', ') + 'の色を選択';
+
+  // Determine if all checked zones share the same target color
+  const sharedHex = checked.every(z => z.targetColor && z.targetColor.hex === checked[0].targetColor?.hex)
+    ? checked[0].targetColor?.hex : null;
+
+  colorPresetsEl.innerHTML = '';
+  COLOR_PRESETS.forEach(preset => {
+    const btn = document.createElement('button');
+    btn.className = 'color-preset-btn' + (sharedHex === preset.hex ? ' selected' : '');
+    btn.innerHTML = `<span class="swatch" style="background:${preset.hex}"></span>${preset.name}`;
+    btn.addEventListener('click', () => applyColorToChecked(preset));
+    colorPresetsEl.appendChild(btn);
+  });
+}
+
+function applyColorToChecked(colorObj) {
+  zones.forEach(z => {
+    if (checkedZoneIds.has(z.id)) z.targetColor = colorObj;
+  });
+  renderAll();
+  updatePreview();
+}
+
+applyCustomColorBtn.addEventListener('click', () => {
+  const hex = customColorPicker.value;
+  const rgb = hexToRgb(hex);
+  const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
+  applyColorToChecked({ name: hex, hue: hsl.h, saturation: hsl.s, lightness: hsl.l, hex });
+});
+
+// ============================================================
+// Preview
+// ============================================================
+function updatePreview() {
+  const hasTarget = zones.some(z => z.targetColor);
+  if (!hasTarget || !originalImageData) { hidePreview(); return; }
+
+  previewCanvas.width = canvasWidth;
+  previewCanvas.height = canvasHeight;
+  previewCanvas.style.display = 'block';
+  noPreviewMsg.style.display = 'none';
+
+  const newData = new ImageData(new Uint8ClampedArray(originalImageData.data), canvasWidth, canvasHeight);
+  for (const zone of zones) {
+    if (!zone.targetColor) continue;
+    applyColorShift(newData, zone);
+  }
+  pctx.putImageData(newData, 0, 0);
+  downloadBar.classList.add('show');
+}
+
+function applyColorShift(imageData, zone) {
+  const d = imageData.data;
+  const src = zone.sourceColor, target = zone.targetColor;
+  const hueDiff = target.hue - src.h;
+  const satRatio = target.saturation / Math.max(src.s, 1);
+  const lightDiff = target.lightness - src.l;
+
+  for (let i = 0; i < zone.mask.length; i++) {
+    if (!zone.mask[i]) continue;
+    const pi = i * 4;
+    const hsl = rgbToHsl(d[pi], d[pi+1], d[pi+2]);
+    const dist = colorDistance(hsl.h, hsl.s, hsl.l, src.h, src.s, src.l);
+    const strength = Math.max(0.3, 1 - (dist / Math.max(zone.tolerance, 1)) * 0.4);
+    const newH = (hsl.h + hueDiff * strength + 360) % 360;
+    const newS = Math.max(0, Math.min(100, hsl.s * (1 + (satRatio - 1) * strength * 0.5)));
+    const newL = Math.max(0, Math.min(100, hsl.l + lightDiff * strength * 0.4));
+    const rgb = hslToRgb(newH, newS, newL);
+    d[pi] = rgb.r; d[pi+1] = rgb.g; d[pi+2] = rgb.b;
+  }
+}
+
+function hidePreview() {
+  previewCanvas.style.display = 'none';
+  noPreviewMsg.style.display = 'flex';
+  downloadBar.classList.remove('show');
+}
+
+// ============================================================
+// Download
+// ============================================================
+downloadBtn.addEventListener('click', () => {
+  const link = document.createElement('a');
+  const names = zones.filter(z => z.targetColor).map(z => z.targetColor.name || z.targetColor.hex).join('_');
+  link.download = `banner_${names || 'edited'}.png`;
+  link.href = previewCanvas.toDataURL('image/png');
+  link.click();
+});
+
+// ============================================================
+// Tolerance
+// ============================================================
+toleranceSlider.addEventListener('input', () => { toleranceValue.textContent = toleranceSlider.value; });
+
+// ============================================================
+// Render all
+// ============================================================
+function renderAll() {
+  renderZoneList();
+  renderOverlay();
+  renderColorSelection();
+}
+
+// ============================================================
+// Reset
+// ============================================================
+document.getElementById('resetBtn').addEventListener('click', () => {
+  originalImage = null; originalImageData = null;
+  canvasWidth = canvasHeight = 0;
+  zones = []; checkedZoneIds.clear(); nextZoneId = 1;
+  workspace.style.display = 'none'; uploadArea.style.display = '';
+  fileInput.value = '';
+  clickHint.className = 'click-hint';
+  clickHint.textContent = '👆 変えたい色の部分をクリック';
+  hidePreview();
+  renderAll();
+  octx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+});
+</script>
+</body>
+</html>
